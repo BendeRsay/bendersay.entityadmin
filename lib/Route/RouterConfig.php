@@ -3,29 +3,30 @@
 /**
  * Регистрирует маршруты D7-контроллеров модуля в ядре Битрикс.
  *
- * ВАЖНО: это НЕ Symfony-роутер и у \Bitrix\Main\Router\Router нет метода match().
- * Ядро само подключает этот файл: при старте (onAfterPrologInit / при разборе
- * адреса) Manager::collectRoutes() сканирует все зарегистрированные модули и
- * выполняет /local/modules/<модуль>/lib/Route/RouterConfig.php, если такой файл
- * существует. Внутри него доступен объект $router (\Bitrix\Main\Router\Router).
+ * ВАЖНО: это НЕ Symfony-роутер и у \Bitrix\Main\Router\Router нет публичного match().
+ * Ядро само подключает этот файл: при разборе адреса Manager сканирует все
+ * установленные модули и выполняет /local/modules/<модуль>/lib/Route/RouterConfig.php,
+ * если такой файл существует. Внутри него доступен объект $router
+ * (\Bitrix\Main\Router\Router) с методами add(), setPrefix(), rewrite() и т.д.
+ *
+ * Ссылка на документацию: https://docs.1c-bitrix.ru/aabooks/d7/router.php/
  */
-
-use Bitrix\Main\Engine\ControllerLoader;
-use Bitrix\Main\Router\Route\HasRouteAction;
 
 /** @var \Bitrix\Main\Router\Router $router — передаётся ядром автоматически */
 
-$moduleNamespace = ControllerLoader::getModuleNamespace('bendersay.entityadmin');
+// Namespace контроллеров модуля (PSR-4: Bendersay\Entityadmin\...).
+$controllerNamespace = 'Bendersay\\Entityadmin\\Controller';
 
-// Пример REST-маршрута: вызывается контроллер через URL вида
-// /rest/bendersay.entityadmin/Entity/list.json (или через route из rewrite).
-// Для админ-страниц роутинг не обязателен: Engine-контроллеры доступны ядром
-// по схеме /bitrix/admin/<module_id>_ajax.php/<controller>/<action> без регистрации.
-
+// Маршрут для AJAX-экшена контроллера.
+// Примечание: для Engine\Controller роутинг не обязателен — ядро маршрутизирует
+// запросы по схеме /bitrix/admin/bendersay_entityadmin_ajax.php/<controller>/<action>.
+// Этот маршрут добавлен как пример "красивого" URL:
+//   POST /local/app/entityadmin/entity/list -> EntityController::listAction()
 $router->add(
     'bendersay_entityadmin_entity_list',
-    new HasRouteAction(
-        $moduleNamespace . '\\Controller\\Admin\\EntityController',
-        'list'
-    )
+    '/entityadmin/entity/list',
+    [
+        'controller' => $controllerNamespace . '\\Admin\\EntityController',
+        'action' => 'list',
+    ]
 );
