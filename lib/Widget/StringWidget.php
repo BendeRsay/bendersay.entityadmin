@@ -78,31 +78,25 @@ class StringWidget extends HelperWidget
     public function showFilterHtml()
     {
         if ($this->getSettings('MULTIPLE')) {
-        } else {
-            print '<tr>';
-            print '<td>' . $this->getSettings('TITLE') . '</td>';
-
-            if ($this->isFilterBetween()) {
-                list($from, $to) = $this->getFilterInputName();
-                print '<td>
-            <div class="adm-filter-box-sizing">
-                <span style="display: inline-block; left: 11px; top: 5px; position: relative;">От:</span>
-                <div class="adm-input-wrap" style="display: inline-block">
-                    <input type="text" class="adm-input" name="' . $from . '" value="' . $$from . '">
-                </div>
-                <span style="display: inline-block; left: 11px; top: 5px; position: relative;">До:</span>
-                <div class="adm-input-wrap" style="display: inline-block">
-                    <input type="text" class="adm-input" name="' . $to . '" value="' . $$to . '">
-                </div>
-            </div>
-            </td> ';
-            } else {
-                print '<td><input type="text" name="' . $this->getFilterInputName(
-                ) . '" size="47" value="' . $this->getCurrentFilterValue() . '"></td>';
-            }
-
-            print '</tr>';
+            return;
         }
+
+        if ($this->isFilterBetween()) {
+            // Для диапазона используем базовую реализацию HelperWidget.
+            parent::showFilterHtml();
+
+            return;
+        }
+
+        // HTML генерируется шаблоном через механизм Bitrix\Main\Template\Template.
+        print $this->renderTemplate(
+            'string.filter',
+            [
+                'title' => $this->getSettings('TITLE'),
+                'inputName' => $this->getFilterInputName(),
+                'value' => $this->getCurrentFilterValue(),
+            ]
+        );
     }
 
     /**
@@ -110,10 +104,7 @@ class StringWidget extends HelperWidget
      */
     protected function getEditHtml(): string
     {
-        $style = $this->getSettings('STYLE');
-        $size = $this->getSettings('SIZE');
-
-        $link = '';
+        $linkHtml = '';
 
         if ($this->getSettings('TRANSLIT')) {
             //TODO: refactor this!
@@ -130,16 +121,47 @@ class StringWidget extends HelperWidget
             $nameId .= $pkVal;
             $linkedFunctionName .= $pkVal;
 
-            $link = '<image id="' . $nameId . '" title="' . Loc::getMessage(
+            $linkHtml = '<img id="' . $nameId . '" title="' . htmlspecialcharsbx(Loc::getMessage(
                 'IBSEC_E_LINK_TIP'
-            ) . '" class="linked" src="/bitrix/themes/.default/icons/iblock/link.gif" onclick="' . $linkedFunctionName . '()" />';
+            )) . '" class="linked" src="/bitrix/themes/.default/icons/iblock/link.gif" onclick="' . $linkedFunctionName . '()" />';
         }
 
-        return '<input type="text"
-                       name="' . $this->getEditInputName() . '"
-                       value="' . static::prepareToTagAttr($this->getValue()) . '"
-                       size="' . $size . '"
-                       style="' . $style . '"/>' . $link;
+        // HTML генерируется шаблоном через механизм Bitrix\Main\Template\Template.
+        return $this->renderTemplate(
+            'string.edit',
+            [
+                'inputName' => $this->getEditInputName(),
+                'value' => $this->getValue(),
+                'size' => $this->getSettings('SIZE'),
+                'style' => $this->getSettings('STYLE'),
+                'linkHtml' => $linkHtml,
+            ]
+        );
+    }
+
+    /**
+     * Рендерит PHP-шаблон виджета из папки lib/Widget/templates через механизм
+     * шаблонов ядра Битрикс (Bitrix\Main\Template\Template).
+     *
+     * Механизм аналогичен render() компонентов: шаблон подключается в изолированной
+     * области видимости, переменные передаются массивом, а результат возвращается
+     * как строка. Путь шаблона относительный — ядро само подхватит переопределение
+     * из /local/, если оно появится.
+     *
+     * @param string $templateName имя файла шаблона без расширения
+     * @param array $parameters переменные, доступные внутри шаблона
+     *
+     * @return string сгенерированный HTML
+     */
+    protected function renderTemplate(string $templateName, array $parameters = []): string
+    {
+        $templatePath = \Bitrix\Main\Application::getDocumentRoot()
+            . '/local/modules/bendersay.entityadmin/lib/Widget/templates/'
+            . $templateName . '.php';
+
+        $template = new \Bitrix\Main\Template\Template($templatePath, ['bendersay.entityadmin']);
+
+        return $template->execute($parameters);
     }
 
     protected function getMultipleEditHtml()
